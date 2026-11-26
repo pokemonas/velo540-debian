@@ -96,11 +96,11 @@ jobs:
 
   publish:
     needs: [check, kernel]
-    if: always() && needs.check.result == 'success' && needs.kernel.result != 'failure' && needs.kernel.result != 'cancelled'
+    if: always() && needs.check.result == 'success' && needs.kernel.result != 'failure' && needs.kernel.result != 'cancelled' && (needs.kernel.result == 'success' || github.event_name != 'schedule')
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,5 +151,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+      - id: deploy1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before retrying the deploy
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 60
       - id: deploy
+        if: steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v4
